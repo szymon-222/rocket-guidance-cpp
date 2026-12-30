@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="poligonMain/poligonMain.vcxproj" />
+  <Project Path="poligonMain/poligonMain.vcxproj" Id="6fcff271-5c70-4792-96f9-cbf2fffc2b51" />
 </Solution>

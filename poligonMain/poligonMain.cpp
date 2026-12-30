@@ -6,35 +6,53 @@ using namespace std;
 
 int main()
 {
-    // 1. Parametry startowe symulacji
-    double y = 0.0;
-    double cel = 105.0;
-    double kp = 2.2;
-    double maxKrok = 10.0;
-    double tolerancja = 0.1;
-    int tura = 0;
-    int maxTur = 50;
 
-    // 2. Petla sterowania
-    while (abs(cel - y) > tolerancja && tura < maxTur)
+    double y = 0.0;
+    double v = 0.0;
+    double cel = 100.0;
+    double g = 9.81;
+    double maxCiag = 25.0;
+    double kp = 1.0;
+    double kd = 2.0;
+    double dt = 0.1;
+    int krok = 0;
+    int maxKrokow = 250;
+    double tolPozycji = 0.5; 
+    double tolPredkosci = 0.5;
+    bool rozbita = false;
+
+    while ((abs(cel - y) > tolPozycji || abs(v) > tolPredkosci) && krok < maxKrokow && !rozbita)
     {
         double blad = cel - y;
-        double krok = kp * blad;
-        krok = clamp(krok, -maxKrok, maxKrok);
-        y += krok;
-        tura++;
-        blad = cel - y;
-        cout << "Tura: " << tura << " | y: " << y << " | krok: " << krok << " | blad: " << blad << "\n";
+        double aSilnik = g + kp * blad - kd * v;
+        aSilnik = clamp(aSilnik, 0.0, maxCiag);
+        double a = aSilnik - g;
+        v += a * dt;
+        y += v * dt;
+        krok++;
+        double czas = krok * dt;
+        if (y < 0.0) {
+            y = 0.0;
+            rozbita = true;
+        }
+        if (krok % 5 == 0) {
+            cout << "Czas: " << czas << " | y: " << y << " | v: " << v << " | aSilnik: " << aSilnik << " | Blad: " << (cel - y) << "\n";
+
+        }
+
     }
 
-    // 3. Raport koncowy
-    if (abs(cel - y) <= tolerancja)
+
+    if (rozbita)
     {
-        cout << "Sukces! Trafiono w cel. Liczba tur: " << tura << " koncowe y: " << y << "\n";
+        cout << "Rakieta uderzyla w ziemie! Czas: " << (krok * dt) << " | predkosc uderzenia: " << v;
+    }
+    else if (abs(cel - y) <= tolPozycji && abs(v) <= tolPredkosci) {
+        cout << "Sukces! Stabilny zawis. Konczowy czas: " << (krok * dt) << " | y: " << y << " | v: " << v;
     }
     else
     {
-        cout << "Osiagnieto limit tur bez trafienia. Ostatnia wartosc y: " << y << "\n";
+        cout << "Limit czasu: " << (krok * dt) << " | y: " << y << " | v: " << v << " | blad: " << (cel - y);
     }
 
     return 0;
