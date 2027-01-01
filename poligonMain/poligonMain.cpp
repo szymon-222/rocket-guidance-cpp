@@ -1,58 +1,92 @@
 ﻿#include <iostream>
 #include <cmath>
-#include <algorithm>
+#include <iomanip>
 
-using namespace std;
+#include "Rocket.h"
+#include "GuidanceController.h"
 
 int main()
 {
 
-    double y = 0.0;
-    double v = 0.0;
-    double cel = 100.0;
-    double g = 9.81;
-    double maxCiag = 25.0;
-    double kp = 1.0;
-    double kd = 2.0;
-    double dt = 0.1;
-    int krok = 0;
-    int maxKrokow = 250;
-    double tolPozycji = 0.5; 
-    double tolPredkosci = 0.5;
-    bool rozbita = false;
+    Rocket rocket(1000.0, 500.0, 30000.0, 80.0); 
+    GuidanceController controller(1.0, 2.0);
 
-    while ((abs(cel - y) > tolPozycji || abs(v) > tolPredkosci) && krok < maxKrokow && !rozbita)
+    const double g = 9.81;
+    const double targetY = 100.0;
+    const double dt = 0.1;
+    const int maxSteps = 250; 
+
+    const double posTol = 0.5;
+    const double velTol = 0.5;
+
+    int step = 0;
+    bool fuelEmptyLogged = false;
+
+    std::cout << std::fixed << std::setprecision(2);
+
+
+    while ((std::abs(targetY - rocket.GetY()) > posTol || std::abs(rocket.GetV()) > velTol)
+        && step < maxSteps
+        && !rocket.IsCrashed())
     {
-        double blad = cel - y;
-        double aSilnik = g + kp * blad - kd * v;
-        aSilnik = clamp(aSilnik, 0.0, maxCiag);
-        double a = aSilnik - g;
-        v += a * dt;
-        y += v * dt;
-        krok++;
-        double czas = krok * dt;
-        if (y < 0.0) {
-            y = 0.0;
-            rozbita = true;
-        }
-        if (krok % 5 == 0) {
-            cout << "Czas: " << czas << " | y: " << y << " | v: " << v << " | aSilnik: " << aSilnik << " | Blad: " << (cel - y) << "\n";
 
+        double cmdThrust = controller.ComputeThrustCommand(
+            targetY,
+            rocket.GetY(),
+            rocket.GetV(),
+            rocket.GetTotalMass(),
+            g
+        );
+
+
+        rocket.Update(cmdThrust, dt, g);
+        step++;
+
+        double time = step * dt;
+        double error = targetY - rocket.GetY();
+
+
+        if (!rocket.HasFuel() && !fuelEmptyLogged)
+        {
+            std::cout << ">>> [t=" << time << " s] MECO: brak paliwa!\n";
+            fuelEmptyLogged = true;
         }
 
+
+        if (step % 5 == 0 || rocket.IsCrashed())
+        {
+            std::cout << "t: " << time << " s"
+                << " | y: " << rocket.GetY() << " m"
+                << " | v: " << rocket.GetV() << " m/s"
+                << " | ciag: " << rocket.GetLastThrustN() << " N"
+                << " | paliwo: " << rocket.GetFuelMass() << " kg"
+                << " | blad: " << error << " m\n";
+        }
     }
 
+    double finalTime = step * dt;
+    double finalError = targetY - rocket.GetY();
 
-    if (rozbita)
+    if (rocket.IsCrashed())
     {
-        cout << "Rakieta uderzyla w ziemie! Czas: " << (krok * dt) << " | predkosc uderzenia: " << v;
+        std::cout << "Rakieta uderzyla w ziemie! Czas: " << finalTime << " s"
+            << " | predkosc uderzenia: " << rocket.GetV() << " m/s"
+            << " | paliwo: " << rocket.GetFuelMass() << " kg\n";
     }
-    else if (abs(cel - y) <= tolPozycji && abs(v) <= tolPredkosci) {
-        cout << "Sukces! Stabilny zawis. Konczowy czas: " << (krok * dt) << " | y: " << y << " | v: " << v;
+    else if (std::abs(finalError) <= posTol && std::abs(rocket.GetV()) <= velTol)
+    {
+        std::cout << "Sukces! Stabilny zawis. Koncowy czas: " << finalTime << " s"
+            << " | y: " << rocket.GetY() << " m"
+            << " | v: " << rocket.GetV() << " m/s"
+            << " | pozostale paliwo: " << rocket.GetFuelMass() << " kg\n";
     }
     else
     {
-        cout << "Limit czasu: " << (krok * dt) << " | y: " << y << " | v: " << v << " | blad: " << (cel - y);
+        std::cout << "Limit czasu: " << finalTime << " s"
+            << " | y: " << rocket.GetY() << " m"
+            << " | v: " << rocket.GetV() << " m/s"
+            << " | blad: " << finalError << " m"
+            << " | paliwo: " << rocket.GetFuelMass() << " kg\n";
     }
 
     return 0;
